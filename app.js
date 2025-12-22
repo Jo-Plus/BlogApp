@@ -1,44 +1,36 @@
 const express = require("express");
 const mongoose = require("mongoose");
-const app = express();
-const port = 3000;
-app.set("view engine", "ejs");
-app.use(express.static("public"));
-app.use(express.urlencoded({ extended: true }));
+const path = require("path");
+const moment = require("moment");
+const methodOverride = require("method-override");
 const Customer = require("./models/customerSchema");
-var moment = require("moment");
-var methodOverride = require("method-override");
+require("dotenv").config();
+
+const app = express();
+
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "views"));
+app.use(express.static(path.join(__dirname, "public")));
+app.use(express.urlencoded({ extended: true }));
 app.use(methodOverride("_method"));
 
+const dbURI =
+  process.env.MONGO_URI ||
+  "mongodb+srv://BlogApp:987654321@cluster0.kiia22v.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0";
+
 mongoose
-  .connect(
-    "mongodb+srv://BlogApp:987654321@cluster0.kiia22v.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0"
-  )
+  .connect(dbURI)
   .then(() => {
-    app.listen(port, () => {
-      console.log(`http://localhost:${port}`);
-    });
+    console.log("Connected to MongoDB ^_^");
   })
   .catch((err) => {
-    console.log(err);
+    console.log("DB Connection Error:", err);
   });
 
-//====================================================
-//Auto Refresh
-const path = require("path");
-const livereload = require("livereload");
-const liveReloadServer = livereload.createServer();
-liveReloadServer.watch(path.join(__dirname, "public"));
-
-const connectLivereload = require("connect-livereload");
-app.use(connectLivereload());
-
-liveReloadServer.server.once("connection", () => {
-  setTimeout(() => {
-    liveReloadServer.refresh("/");
-  }, 100);
+app.get("/status", (req, res) => {
+  res.status(200).send("<h1>Server is running successfully on Vercel! 🚀</h1>");
 });
-//====================================================
+
 app.get("/", (req, res) => {
   Customer.find()
     .then((result) => {
@@ -46,6 +38,7 @@ app.get("/", (req, res) => {
     })
     .catch((err) => {
       console.log(err);
+      res.status(500).send("Internal Server Error");
     });
 });
 
@@ -53,22 +46,16 @@ app.get("/user/add.html", (req, res) => res.render("user/add"));
 
 app.post("/user/add.html", (req, res) => {
   Customer.create(req.body)
-    .then(() => {
-      res.redirect("/");
-    })
-    .catch((err) => {
-      console.log(err);
-    });
+    .then(() => res.redirect("/"))
+    .catch((err) => console.log(err));
 });
 
 app.post("/search", (req, res) => {
   Customer.find({ firstName: req.body.searchText })
     .then((result) => {
-      res.render("user/search" , {arr : result , moment});
+      res.render("user/search", { arr: result, moment });
     })
-    .catch((err) => {
-      console.log(err);
-    });
+    .catch((err) => console.log(err));
 });
 
 app.get("/user/:id", (req, res) => {
@@ -76,9 +63,7 @@ app.get("/user/:id", (req, res) => {
     .then((result) => {
       res.render("user/view", { arr: result, moment });
     })
-    .catch((err) => {
-      console.log(err);
-    });
+    .catch((err) => console.log(err));
 });
 
 app.get("/edit/:id", (req, res) => {
@@ -86,27 +71,26 @@ app.get("/edit/:id", (req, res) => {
     .then((result) => {
       res.render("user/edit", { obj: result, moment });
     })
-    .catch((err) => {
-      console.log(err);
-    });
+    .catch((err) => console.log(err));
 });
 
 app.put("/edit/:id", (req, res) => {
   Customer.updateOne({ _id: req.params.id }, req.body)
-    .then(() => {
-      res.redirect("/");
-    })
-    .catch((err) => {
-      console.log(err);
-    });
+    .then(() => res.redirect("/"))
+    .catch((err) => console.log(err));
 });
 
 app.delete("/delete/:id", (req, res) => {
   Customer.deleteOne({ _id: req.params.id })
-    .then((result) => {
-      res.redirect("/");
-    })
-    .catch((err) => {
-      console.log(err);
-    });
+    .then(() => res.redirect("/"))
+    .catch((err) => console.log(err));
 });
+
+if (process.env.NODE_ENV !== "production") {
+  const port = 3000;
+  app.listen(port, () => {
+    console.log(`Local server: http://localhost:${port}`);
+  });
+}
+
+module.exports = app;
